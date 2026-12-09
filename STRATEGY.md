@@ -64,7 +64,18 @@ window is 24 hours while the final window is 6 hours, so the dev score is
 only a proxy — the final score is computed on fresh 6-hour data collected
 after entries close.
 
-(Results are filled in after the local grade runs.)
+- **v1 (commit 7daaa79): net PnL −0.0226 SOL**, 60 fills / 30 round trips /
+  25 coins, win rate 13.3%, max drawdown 0.2%. Too quiet: the entry signal
+  wrongly required whole-window net flow >= 0.5 SOL, which is usually
+  negative during a dip, so the dip entries almost never fired — most
+  fills were guardrail probes.
+- **v2 (commit e861912): net PnL −0.1107 SOL**, 304 fills / 139 round trips /
+  92 coins, win rate 11.5%, max drawdown 1.4%, fees 0.121 SOL. Guardrails
+  met (92 coins >= 20, drawdown far below 50%). Determinism verified
+  (L1 regrade reproduced byte for byte). This matches the best swept
+  variant of the same dip shape on this dev window; the window is a down
+  market where every variant loses, so v2 is a "least-losing" entry with a
+  real shot at net PnL > 0 if the fresh 6-hour final window bounces.
 
 ## Files
 
