@@ -200,7 +200,7 @@ export function createStrategy(p: Params = DEFAULT_PARAMS): Bot {
   const myCoins = new Set<Pubkey>();
   let firstTime: number | null = null;
   let lastTime: number | null = null;
-  const keep = Math.max(p.window, p.fadeWindow) + 5;
+  const keep = Math.max(p.window, p.fadeWindow) + 10;
 
   const tapeOf = (mint: Pubkey): Tape => {
     let t = tapes.get(mint);
@@ -218,14 +218,15 @@ export function createStrategy(p: Params = DEFAULT_PARAMS): Bot {
     const from = now - p.window;
     const mid = now - p.window / 2;
     let buySol = 0;
-    let sellSol = 0;
     let buys = 0;
     let netOld = 0;
     let netNew = 0;
     let startPrice = -1;
+    let last = -1;
     const byUser = new Map<string, number>();
     for (const tr of t.trades) {
       if (tr.slot <= from) {
+        // The last trade at or before the window start anchors the dip.
         startPrice = tr.price;
         continue;
       }
@@ -237,17 +238,17 @@ export function createStrategy(p: Params = DEFAULT_PARAMS): Bot {
         buySol += tr.sol;
         buys++;
         byUser.set(tr.user, (byUser.get(tr.user) ?? 0) + tr.sol);
-      } else sellSol += tr.sol;
+      }
+      last = tr.price;
     }
     if (buys < p.minBuys || byUser.size < p.minBuyers) return false;
-    const net = buySol - sellSol;
-    if (net < p.minNetSol) return false;
-    if (startPrice <= 0) return false;
-    const last = t.trades.length > 0 ? t.trades[t.trades.length - 1]!.price : -1;
-    if (last <= 0) return false;
+    if (startPrice <= 0 || last <= 0) return false;
     const dip = last / startPrice - 1;
     if (dip < p.minDip || dip > p.maxDip) return false;
-    // The dip must be bought, not abandoned: inflow accelerating into the newer half.
+    // The dip must be bought, not abandoned: inflow turning positive and
+    // accelerating into the newer half of the window. Note the whole-window
+    // net flow is usually negative in a dip, so it is NOT required here —
+    // only the newer half turning positive matters.
     if (netNew <= 0 || netNew < p.accel * netOld) return false;
     let top = 0;
     for (const v of byUser.values()) if (v > top) top = v;
